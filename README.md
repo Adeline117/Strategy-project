@@ -1,149 +1,87 @@
-# CFRM 422/522 Strategy Project: Funding Rate Contrarian
+# Funding-Rate Contrarian — a BTC perpetual-futures strategy
 
-## Overview
+> When perpetual-futures funding rates get extreme, the crowd is leaning one way. This strategy bets on the snap-back — and is stress-tested for overfitting, not just curve-fit to look good.
 
-This project implements and evaluates a contrarian trading strategy on BTC-USDT perpetual futures (Binance). The strategy exploits mean-reversion following extreme funding rate events.
+![Python](https://img.shields.io/badge/Python-3.10+-blue)
+![Jupyter](https://img.shields.io/badge/Jupyter-notebook-F37626?logo=jupyter&logoColor=white)
+![Backtest](https://img.shields.io/badge/backtest-walk--forward-success)
+![License: MIT](https://img.shields.io/badge/License-MIT-green)
 
-**Core hypothesis**: When perpetual futures funding rates reach extreme z-score levels, the dominant side of the trade (longs or shorts) is crowded. These crowded positions tend to unwind within 8-24 hours, causing price to mean-revert. We trade against the crowding direction.
+On crypto perpetual futures, **funding rates** are what longs pay shorts (or vice-versa) to keep the contract pegged to spot. When funding spikes to an extreme, one side of the trade is crowded and paying dearly to stay in — and crowded positions tend to unwind within hours. This project systematically **fades the crowd**: when the funding z-score blows past a threshold, it takes the opposite side and holds for ~8 hours. It's built end-to-end on real Binance data with a full walk-forward and overfitting audit.
 
-**Economic mechanism**: High funding rates mean longs pay 0.01% or more every 8 hours. At annualized rates of 13%+, longs reduce exposure — especially leveraged players who cannot sustain the cost. This creates predictable short-term selling pressure (Brunnermeier & Pedersen 2009).
+## 📈 Results
 
-## Key Results (Optimal Parameters: threshold=2.5, lookback=60d, hold=8h)
+**Optimal parameters:** z-threshold 2.5 · 60-day lookback · 8-hour hold (BTC-USDT, 2020–2024)
 
 | Metric | Value |
-|--------|-------|
-| Calmar Ratio | 0.111 |
-| Sharpe Ratio | 0.771 |
-| Max Drawdown | 13.77% |
-| Win Rate | 54.40% |
-| Total Trades | 125 (2020-2024) |
-| Avg Hold Period | 8 hours |
+|---|---|
+| Sharpe | 0.771 |
+| Calmar | 0.111 |
+| Max drawdown | 13.77% |
+| Win rate | 54.40% |
+| Trades | 125 |
 
-**Walk-Forward OOS Performance**
+![Equity curves](./data/fig_equity_curves.png)
+
+**Walk-forward out-of-sample (the honest part):**
 
 | Year | Calmar | Trades |
-|------|--------|--------|
-| 2021 | -0.587 | 23 |
-| 2022 | -0.249 | 25 |
+|---|---|---|
+| 2021 | −0.587 | 23 |
+| 2022 | −0.249 | 25 |
 | 2023 | +0.567 | 28 |
 | 2024 | +0.634 | 23 |
 
-Regime note: Strategy underperformed in 2021-22 (low-funding trending bull/bear), recovered in 2023-24 as funding rate volatility returned.
+The strategy *loses* in 2021–22 (low-funding trending markets) and recovers in 2023–24 as funding volatility returns — shown plainly rather than hidden. Overfitting is checked with a Deflated Sharpe Ratio, bootstrap Sharpe distribution, and top-N-trade removal.
 
-## File Structure
+<table>
+<tr>
+<td><img src="./data/fig_walkforward.png" width="100%"/></td>
+<td><img src="./data/fig_bootstrap_sharpe.png" width="100%"/></td>
+</tr>
+<tr>
+<td align="center"><em>Walk-forward analysis</em></td>
+<td align="center"><em>Bootstrap Sharpe distribution</em></td>
+</tr>
+</table>
+
+## 🧠 How the signal works
 
 ```
-Strategy-project/
-|-- strategy_notebook.ipynb   # Main deliverable — all 10 graded sections
-|-- generate_notebook.py      # Script that builds the notebook
-|-- references.bib            # BibTeX bibliography (9 papers)
-|-- README.md                 # This file
-|
-|-- data/
-|   |-- fetch_data.py         # Downloads real Binance data (public API)
-|   |-- btc_funding.csv       # BTC-USDT funding rates (2020-2024)
-|   |-- btc_ohlcv_1h.csv      # BTC-USDT 1h OHLCV (2020-2024)
-|   |-- eth_funding.csv       # ETH-USDT funding rates (for extension)
-|   |-- eth_ohlcv_1h.csv      # ETH-USDT 1h OHLCV (for extension)
-|   |-- grid_search_cache.pkl # Cached grid search results
-|
-|-- src/
-    |-- indicators.py         # Funding z-score, cumulative, IC computation
-    |-- signals.py            # Signal generation with optional OI filter
-    |-- backtest.py           # Vectorized backtester, performance metrics
-    |-- optimization.py       # Grid search and simulated annealing
-    |-- overfitting.py        # DSR, bootstrap Sharpe, top-N removal
+z = (funding_rate − rolling_mean(window)) / rolling_std(window)
+signal = +1  if z < −threshold   # fade crowded shorts
+signal = −1  if z > +threshold   # fade crowded longs
 ```
+Enter at next open, hold `hold_hours`, optional 0.5% stop and open-interest filter, 0.04% taker fee each side, no leverage. The objective is the **Calmar ratio** (return / max drawdown) — chosen over Sharpe because crypto's fat tails inflate Sharpe.
 
-## How to Run
-
-### 1. Install dependencies
+## 🚀 Reproduce
 
 ```bash
 pip install numpy pandas scipy matplotlib statsmodels jupyter nbformat requests
-```
-
-### 2. Fetch data (optional — notebook uses synthetic data if this fails)
-
-```bash
-python data/fetch_data.py --start 2020-01-01 --end 2024-12-31 --symbols BTC ETH
-```
-
-The script uses Binance's public futures API (no API key required).
-
-### 3. Run the notebook
-
-```bash
+python data/fetch_data.py --start 2020-01-01 --end 2024-12-31 --symbols BTC ETH  # optional
 jupyter notebook strategy_notebook.ipynb
 ```
+Data comes from Binance's public USDT-M futures API (no key needed); the notebook falls back to clearly-flagged synthetic data if the API is unreachable.
 
-Or execute headlessly:
-
-```bash
-jupyter nbconvert --to notebook --execute strategy_notebook.ipynb --output strategy_notebook_executed.ipynb
-```
-
-### 4. Regenerate the notebook (if needed)
-
-```bash
-python generate_notebook.py
-```
-
-## Data Sources
-
-- **Funding rates**: Binance USDT-M Futures public API (`/fapi/v1/fundingRate`)
-- **OHLCV**: Binance USDT-M Futures public API (`/fapi/v1/klines`)
-- **No API key required** for historical data access
-- **Fallback**: If the API is unreachable, the notebook generates realistic synthetic data using GBM with regime switching and historical-style funding rate distributions. This is clearly flagged in the notebook.
-
-## Strategy Details
-
-### Signal Generation
+## 🗂️ Project structure
 
 ```
-z = (funding_rate - rolling_mean(window)) / rolling_std(window)
-signal = +1 if z < -threshold  (fade crowded shorts)
-signal = -1 if z > +threshold  (fade crowded longs)
-signal = 0  otherwise
+strategy_notebook.ipynb   # the full analysis, 10 sections
+src/signals.py            # signal generation
+src/backtest.py           # vectorized backtester + metrics
+src/optimization.py       # grid search + simulated annealing
+src/overfitting.py        # DSR, bootstrap Sharpe, top-N removal
+data/                     # Binance CSVs + generated figures
 ```
 
-### Execution Rules
+## ⚠️ Disclaimer
 
-- Enter at next open after signal fires
-- Hold for `hold_hours` (default: 8h, optimized in Section 7)
-- Optional stop-loss at 0.5% adverse move
-- Optional OI filter: skip if OI change < 1%
-- Fees: 0.04% taker each side
-- No leverage (1x exposure)
+Research and education only — **not financial advice**. Past backtested performance does not predict future returns; this strategy has losing regimes by design.
 
-### Objective Function
+## 📄 License
 
-**Calmar Ratio** = Annualized Return / Maximum Drawdown
+MIT — see [LICENSE](./LICENSE).
 
-Preferred over Sharpe because BTC return distributions have fat tails and occasional extreme positive events that inflate Sharpe artificially. Calmar focuses on the worst-case loss, which is more relevant for leveraged crypto strategies.
+---
 
-## Notebook Sections
-
-| Section | Title | Points |
-|---------|-------|--------|
-| 0 | Setup and Imports | -- |
-| 1 | Hypothesis and Testing Plan | 10 |
-| 2 | Constraints, Benchmark, Objective | 10 |
-| 3 | Data Description and EDA | 10 |
-| 4 | Indicators (Standalone Testing) | 10 |
-| 5 | Signal Processing (Standalone Testing) | 10 |
-| 6 | Trading Rules (Incremental Testing) | 10 |
-| 7 | Parameter Optimization | 10 |
-| 8 | Walk-Forward Analysis | 10 |
-| 9 | Overfitting Evaluation | 10 |
-| 10 | Extension (ETH, regime, Sortino) | 10 |
-
-## References
-
-See `references.bib` for full citations. Key papers:
-
-- Bailey & Lopez de Prado (2014) — Deflated Sharpe Ratio methodology
-- Brunnermeier & Pedersen (2009) — Funding liquidity and market liquidity spirals
-- Shleifer & Vishny (1997) — Limits of arbitrage
-- Pardo (2008) — Walk-forward analysis methodology
-- Liu, Tsyvinski & Wu (2022) — Cryptocurrency factor models
+*Originally built for UW CFRM 422/522. References in `references.bib` (Bailey & López de Prado 2014; Brunnermeier & Pedersen 2009; Pardo 2008).*
