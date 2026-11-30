@@ -1,17 +1,17 @@
-# Funding-Rate Contrarian — a BTC perpetual-futures strategy
+# Funding-Rate Contrarian: a BTC perpetual-futures strategy
 
-> When perpetual-futures funding rates get extreme, the crowd is leaning one way. This strategy bets on the snap-back — and is stress-tested for overfitting, not just curve-fit to look good.
+> When perpetual-futures funding rates get extreme, one side of the market is crowded. This strategy takes the opposite side, and is tested for overfitting rather than only reported on in-sample results.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue)
 ![Jupyter](https://img.shields.io/badge/Jupyter-notebook-F37626?logo=jupyter&logoColor=white)
 ![Backtest](https://img.shields.io/badge/backtest-walk--forward-success)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green)
 
-On crypto perpetual futures, **funding rates** are what longs pay shorts (or vice-versa) to keep the contract pegged to spot. When funding spikes to an extreme, one side of the trade is crowded and paying dearly to stay in — and crowded positions tend to unwind within hours. This project systematically **fades the crowd**: when the funding z-score blows past a threshold, it takes the opposite side and holds for ~8 hours. It's built end-to-end on real Binance data with a full walk-forward and overfitting audit.
+On crypto perpetual futures, funding rates are what longs pay shorts (or vice-versa) to keep the contract pegged to spot. When funding spikes to an extreme, one side of the trade is crowded and paying to stay in, and crowded positions tend to unwind within hours. This project fades the crowd systematically: when the funding z-score passes a threshold, it takes the opposite side and holds for about 8 hours. It is built end-to-end on Binance data with a walk-forward backtest and an overfitting audit.
 
-## 📈 Results
+## Results
 
-**Optimal parameters:** z-threshold 2.5 · 60-day lookback · 8-hour hold (BTC-USDT, 2020–2024)
+Optimal parameters: z-threshold 2.5, 60-day lookback, 8-hour hold (BTC-USDT, 2020–2024).
 
 | Metric | Value |
 |---|---|
@@ -23,7 +23,7 @@ On crypto perpetual futures, **funding rates** are what longs pay shorts (or vic
 
 ![Equity curves](./data/fig_equity_curves.png)
 
-**Walk-forward out-of-sample (the honest part):**
+Walk-forward out-of-sample results:
 
 | Year | Calmar | Trades |
 |---|---|---|
@@ -32,7 +32,7 @@ On crypto perpetual futures, **funding rates** are what longs pay shorts (or vic
 | 2023 | +0.567 | 28 |
 | 2024 | +0.634 | 23 |
 
-The strategy *loses* in 2021–22 (low-funding trending markets) and recovers in 2023–24 as funding volatility returns — shown plainly rather than hidden. Overfitting is checked with a Deflated Sharpe Ratio, bootstrap Sharpe distribution, and top-N-trade removal.
+The strategy loses in 2021–22 (low-funding trending markets) and recovers in 2023–24 as funding volatility returns. These results are reported directly. Overfitting is checked with a Deflated Sharpe Ratio, a bootstrap Sharpe distribution, and top-N-trade removal.
 
 <table>
 <tr>
@@ -45,25 +45,25 @@ The strategy *loses* in 2021–22 (low-funding trending markets) and recovers in
 </tr>
 </table>
 
-## 🧠 How the signal works
+## How the signal works
 
 ```
 z = (funding_rate − rolling_mean(window)) / rolling_std(window)
 signal = +1  if z < −threshold   # fade crowded shorts
 signal = −1  if z > +threshold   # fade crowded longs
 ```
-Enter at next open, hold `hold_hours`, optional 0.5% stop and open-interest filter, 0.04% taker fee each side, no leverage. The objective is the **Calmar ratio** (return / max drawdown) — chosen over Sharpe because crypto's fat tails inflate Sharpe.
+Enter at next open, hold `hold_hours`, optional 0.5% stop and open-interest filter, 0.04% taker fee each side, no leverage. The objective is the Calmar ratio (return / max drawdown), chosen over Sharpe because crypto's fat tails inflate Sharpe.
 
-## 🚀 Reproduce
+## Reproduce
 
 ```bash
 pip install numpy pandas scipy matplotlib statsmodels jupyter nbformat requests
 python data/fetch_data.py --start 2020-01-01 --end 2024-12-31 --symbols BTC ETH  # optional
 jupyter notebook strategy_notebook.ipynb
 ```
-Data comes from Binance's public USDT-M futures API (no key needed); the notebook falls back to clearly-flagged synthetic data if the API is unreachable.
+Data comes from Binance's public USDT-M futures API (no key needed). The notebook falls back to clearly-flagged synthetic data if the API is unreachable.
 
-## 🗂️ Project structure
+## Project structure
 
 ```
 strategy_notebook.ipynb   # the full analysis, 10 sections
@@ -74,14 +74,14 @@ src/overfitting.py        # DSR, bootstrap Sharpe, top-N removal
 data/                     # Binance CSVs + generated figures
 ```
 
-## ⚠️ Disclaimer
+## Disclaimer
 
-Research and education only — **not financial advice**. Past backtested performance does not predict future returns; this strategy has losing regimes by design.
+Research and education only, not financial advice. Past backtested performance does not predict future returns; this strategy has losing regimes by design.
 
-## 📄 License
+## License
 
-MIT — see [LICENSE](./LICENSE).
+MIT, see [LICENSE](./LICENSE).
 
 ---
 
-*Originally built for UW CFRM 422/522. References in `references.bib` (Bailey & López de Prado 2014; Brunnermeier & Pedersen 2009; Pardo 2008).*
+Originally built for UW CFRM 422/522. References in `references.bib` (Bailey & López de Prado 2014; Brunnermeier & Pedersen 2009; Pardo 2008).
